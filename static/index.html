@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Speech to Text — Real-time Multilingual Transcription</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>Speech&nbsp;to&nbsp;Text</h1>
+    <span class="sub">Real-time Hindi + English (Hinglish) transcription</span>
+    <span id="status" class="pill">checking…</span>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="controls">
+        <label>Engine
+          <select id="engine">
+            <option value="gemini">Gemini Live (server, streaming)</option>
+            <option value="browser">Browser Web Speech (fallback)</option>
+          </select>
+        </label>
+        <label>Language
+          <select id="lang">
+            <option value="auto">Auto-detect (mixed)</option>
+            <option value="hi-en">Hindi + English</option>
+            <option value="en-IN">English (India)</option>
+            <option value="hi-IN">Hindi</option>
+          </select>
+        </label>
+        <button id="recBtn" class="rec">● Start</button>
+        <span id="timer" class="timer">00:00</span>
+        <div class="meter"><div id="level"></div></div>
+      </div>
+
+      <div id="live" class="live" aria-live="polite">
+        <span id="finalText"></span><span id="interimText" class="interim"></span>
+        <span id="placeholder" class="ph">Press Start and speak — e.g. “Kal meeting hai at 5 pm, please confirm karna.”</span>
+      </div>
+
+      <div class="row">
+        <input id="title" placeholder="Title (optional)" maxlength="200" />
+        <button id="saveBtn" disabled>Save</button>
+        <button id="speakBtn" class="ghost">🔊 Speak</button>
+        <button id="clearBtn" class="ghost">Clear</button>
+      </div>
+      <p id="msg" class="msg"></p>
+    </section>
+
+    <section class="card">
+      <div class="row between">
+        <h2>Transcription history</h2>
+        <input id="search" type="search" placeholder="Search…" />
+      </div>
+      <table>
+        <thead><tr><th>Title</th><th>Text</th><th>Lang</th><th>Engine</th><th>Created</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="row between">
+        <span id="count" class="muted"></span>
+        <span>
+          <button id="prev" class="ghost">‹ Prev</button>
+          <button id="next" class="ghost">Next ›</button>
+        </span>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="editDlg">
+    <form method="dialog" id="editForm">
+      <h3>Edit transcription</h3>
+      <input id="editTitle" maxlength="200" />
+      <textarea id="editText" rows="8"></textarea>
+      <div class="row end">
+        <button value="cancel" class="ghost">Cancel</button>
+        <button id="editSave" value="save">Update</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
