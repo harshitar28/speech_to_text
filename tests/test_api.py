@@ -149,3 +149,14 @@ def test_falls_back_to_a_model_the_key_supports(monkeypatch):
             assert msg == {"type": "ready", "model": "gemini-live-2.5-flash-preview"}
             ws.send_text("stop")
     assert tried == ["gemini-3.5-transcribe-live", "gemini-live-2.5-flash-preview"]
+
+
+def test_export_csv():
+    with TestClient(app) as c:
+        c.post("/api/transcriptions", json={"text": "नमस्ते, export test", "title": "CSV"})
+        r = c.get("/api/transcriptions/export.csv", params={"q": "export test"})
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/csv")
+        body = r.content.decode("utf-8-sig")
+        assert body.splitlines()[0].startswith("id,title,text")
+        assert "नमस्ते, export test" in body
