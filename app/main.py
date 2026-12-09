@@ -1,3 +1,5 @@
+import csv
+import io
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -8,7 +10,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket  # noqa: E402
-from fastapi.responses import FileResponse  # noqa: E402
+from fastapi.responses import FileResponse, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from sqlalchemy import func, or_, select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
@@ -83,6 +85,28 @@ def list_transcriptions(
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = db.scalars(stmt.order_by(Transcription.created_at.desc()).offset(offset).limit(limit)).all()
     return {"total": total, "items": rows}
+
+
+@app.get("/api/transcriptions/export.csv")
+def export_csv(q: str | None = Query(default=None), db: Session = Depends(get_db)):
+    """Download all (or searched) transcriptions as a CSV file that opens in Excel."""
+    stmt = select(Transcription)
+    if q:
+        like = f"%{q}%"
+        stmt = stmt.where(or_(Transcription.text.ilike(like), Transcription.title.ilike(like)))
+    rows = db.scalars(stmt.order_by(Transcription.created_at.desc())).all()
+
+    buf = io.StringIO()
+    buf.write("\ufeff")  # BOM so Excel shows Hindi (Devanagari) text correctly
+    w = csv.writer(buf)
+    w.writerow(["id", "title", "text", "language", "engine", "duration_seconds", "created_at", "updated_at"])
+    for r in rows:
+        w.writerow([r.id, r.title, r.text, r.language, r.engine, r.duration_seconds, r.created_at.isoformat(), r.updated_at.isoformat()])
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="transcriptions.csv"'},
+    )
 
 
 def _get_or_404(db: Session, tid: int) -> Transcription:

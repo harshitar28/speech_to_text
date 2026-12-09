@@ -145,6 +145,10 @@ $("speakBtn").onclick = () => finalText && speak(finalText);
 // ---------- history (CRUD) ----------
 let searchTimer;
 $("search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { page = 0; loadHistory(); }, 300); };
+$("exportBtn").onclick = () => {
+  const q = $("search").value.trim();
+  location.href = "/api/transcriptions/export.csv" + (q ? "?q=" + encodeURIComponent(q) : "");
+};
 $("prev").onclick = () => { if (page > 0) { page--; loadHistory(); } };
 $("next").onclick = () => { page++; loadHistory(); };
 
