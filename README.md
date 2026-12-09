@@ -2,10 +2,13 @@
 
 Speak in Hindi, English or a mix of both (Hinglish) and watch the words appear live. Every transcription can be saved to PostgreSQL and managed from a dashboard (create, read, update, delete, search).
 
-**Live demo:** _<add your Render URL here>_
+**Live demo:** https://speech-to-text-utiy.onrender.com  
+_(Free Render plan: the first load can take up to a minute while the server wakes up.)_
+
+![Speech to Text dashboard](docs/screenshot.png)
 
 ## Features
-- **Real-time streaming transcription** with the Gemini Live API (`gemini-3.5-transcribe-live`), including interim (live) and final text.
+- **Real-time streaming transcription** with the Gemini Live API, including interim (live) and final text. The server asks Google which live models the API key supports and picks the best one automatically (preferring `gemini-3.5-transcribe-live`).
 - **Multilingual / code-switching:** auto language detection, or a Hindi + English hint.
 - **Fallback engine:** the browser's built-in Web Speech API (`hi-IN`), so the app still works without an API key.
 - **Dashboard with full CRUD** backed by PostgreSQL: save, list with search and pagination, edit, delete.
@@ -34,6 +37,7 @@ Python 3.12 · FastAPI · WebSockets · SQLAlchemy 2 · PostgreSQL (SQLite for q
 | DELETE | `/api/transcriptions/{id}` | Delete |
 | WS | `/ws/transcribe?lang=auto\|hi-en\|en-IN\|hi-IN` | Stream PCM audio, receive text |
 | GET | `/api/health` | Status + whether Gemini is configured |
+| GET | `/api/live-models` | Diagnostic: Gemini Live models available to the API key |
 
 ## Run locally
 ```bash
