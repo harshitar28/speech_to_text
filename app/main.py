@@ -14,7 +14,7 @@ from sqlalchemy import func, or_, select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from .db import Transcription, get_db, init_db  # noqa: E402
-from .live_transcriber import MODEL, run_session  # noqa: E402
+from .live_transcriber import current_model, list_live_models, run_session  # noqa: E402
 from .schemas import TranscriptionCreate, TranscriptionOut, TranscriptionPage, TranscriptionUpdate  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
@@ -41,8 +41,22 @@ def health():
     return {
         "status": "ok",
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")),
-        "model": MODEL,
+        "model": current_model(),
     }
+
+
+@app.get("/api/live-models")
+async def live_models():
+    """Diagnostic: which Gemini Live models this server's API key can use."""
+    key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if not key:
+        return {"models": [], "error": "GEMINI_API_KEY not set"}
+    from google import genai
+
+    try:
+        return {"models": await list_live_models(genai.Client(api_key=key))}
+    except Exception as exc:
+        return {"models": [], "error": str(exc)}
 
 
 # ---------- CRUD ----------

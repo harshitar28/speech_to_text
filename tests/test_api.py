@@ -74,6 +74,8 @@ def test_ws_bridge_with_fake_gemini(monkeypatch):
 
     monkeypatch.setenv("GEMINI_API_KEY", "fake")
     monkeypatch.setattr(lt.genai, "Client", FakeClient)
+    monkeypatch.setattr(lt, "_candidates", None)
+    monkeypatch.setattr(lt, "_working_model", None)
 
     with TestClient(app) as c:
         with c.websocket_connect("/ws/transcribe?lang=hi-en") as ws:
@@ -84,3 +86,66 @@ def test_ws_bridge_with_fake_gemini(monkeypatch):
             assert ws.receive_json() == {"type": "final", "text": "Namaste, how are you?"}
             assert ws.receive_json()["type"] == "closed"
     assert sent[0] == b"\x00\x01" * 1600 and sent[-1] == "END"
+
+
+def test_falls_back_to_a_model_the_key_supports(monkeypatch):
+    """If Google returns 404 for the first model, the next live model is tried."""
+    from types import SimpleNamespace as NS
+
+    import app.live_transcriber as lt
+
+    tried = []
+
+    class Session:
+        async def send_realtime_input(self, **kw):
+            pass
+
+        async def receive(self):
+            if False:
+                yield
+
+    class Connect:
+        def __init__(self, model):
+            self.model = model
+
+        async def __aenter__(self):
+            tried.append(self.model)
+            if self.model != "gemini-live-2.5-flash-preview":
+                raise RuntimeError("server rejected WebSocket connection: HTTP 404")
+            return Session()
+
+        async def __aexit__(self, *a):
+            return False
+
+    class Pager:
+        def __init__(self, items):
+            self.items = items
+
+        def __aiter__(self):
+            async def gen():
+                for i in self.items:
+                    yield i
+            return gen()
+
+    async def list_models():
+        return Pager([
+            NS(name="models/gemini-3.5-transcribe-live", supported_actions=["bidiGenerateContent"]),
+            NS(name="models/gemini-live-2.5-flash-preview", supported_actions=["bidiGenerateContent"]),
+            NS(name="models/gemini-2.5-flash", supported_actions=["generateContent"]),
+        ])
+
+    class Client:
+        def __init__(self, api_key):
+            self.aio = NS(live=NS(connect=lambda model, config: Connect(model)), models=NS(list=list_models))
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake")
+    monkeypatch.setattr(lt.genai, "Client", Client)
+    monkeypatch.setattr(lt, "_candidates", None)
+    monkeypatch.setattr(lt, "_working_model", None)
+
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/transcribe") as ws:
+            msg = ws.receive_json()
+            assert msg == {"type": "ready", "model": "gemini-live-2.5-flash-preview"}
+            ws.send_text("stop")
+    assert tried == ["gemini-3.5-transcribe-live", "gemini-live-2.5-flash-preview"]
